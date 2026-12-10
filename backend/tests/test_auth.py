@@ -1,6 +1,6 @@
 """Registration, login and token protection of API endpoints."""
 
-from tests.conftest import PASSWORD, login_user, register_user
+from tests.conftest import PASSWORD, login_user, register_user, user_headers
 
 
 def test_register_creates_user_and_hides_password(client):
@@ -82,3 +82,17 @@ def test_protected_endpoint_accepts_valid_token(client):
     response = client.get("/api/events", headers={"Authorization": f"Bearer {token}"})
 
     assert response.status_code == 200
+
+
+def test_me_returns_current_user(client):
+    headers = user_headers(client, email="me@example.com")
+
+    response = client.get("/api/auth/me", headers=headers)
+
+    assert response.status_code == 200
+    assert response.json()["email"] == "me@example.com"
+    assert response.json()["role"] == "user"
+
+
+def test_me_requires_token(client):
+    assert client.get("/api/auth/me").status_code == 401
