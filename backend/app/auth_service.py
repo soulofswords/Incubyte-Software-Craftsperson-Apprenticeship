@@ -26,3 +26,18 @@ def authenticate_user(session: Session, email: str, password: str) -> User:
     if user is None or not verify_password(password, user.password_hash):
         raise InvalidCredentialsError("Invalid email or password")
     return user
+
+
+def ensure_admin(session: Session, email: str, password: str) -> None:
+    """Creates the configured admin account on startup if it does not exist yet."""
+    if session.query(User).filter_by(email=email.lower()).first():
+        return
+    session.add(
+        User(
+            name="Administrator",
+            email=email.lower(),
+            password_hash=hash_password(password),
+            role=UserRole.ADMIN.value,
+        )
+    )
+    session.commit()

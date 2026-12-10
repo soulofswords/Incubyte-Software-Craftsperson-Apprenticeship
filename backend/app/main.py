@@ -8,6 +8,7 @@ import os
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
+from app.auth_service import ensure_admin
 from app.database import create_session_factory
 from app.errors import DomainError
 from app.routers import auth, bookings, events
@@ -19,6 +20,11 @@ def create_app(database_url: str | None = None, jwt_secret: str | None = None) -
         database_url or os.getenv("DATABASE_URL", "sqlite:///data/tickets.db")
     )
     app.state.jwt_secret = jwt_secret or os.getenv("JWT_SECRET", "dev-only-change-me")
+
+    admin_email, admin_password = os.getenv("ADMIN_EMAIL"), os.getenv("ADMIN_PASSWORD")
+    if admin_email and admin_password:
+        with app.state.session_factory() as session:
+            ensure_admin(session, admin_email, admin_password)
 
     @app.exception_handler(DomainError)
     async def handle_domain_error(_: Request, exc: DomainError) -> JSONResponse:
