@@ -1,8 +1,8 @@
 """Request and response models for the HTTP API."""
 
-from datetime import datetime
+from datetime import UTC, datetime
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 
 class RegisterRequest(BaseModel):
@@ -41,3 +41,40 @@ class EventOut(BaseModel):
     starts_at: datetime
     price: float
     seats_available: int
+
+
+def to_utc_naive(value: datetime) -> datetime:
+    """Stores every timestamp as naive UTC so comparisons are consistent in SQLite."""
+    if value.tzinfo is not None:
+        return value.astimezone(UTC).replace(tzinfo=None)
+    return value
+
+
+class EventCreate(BaseModel):
+    code: str = Field(min_length=1, max_length=50)
+    name: str = Field(min_length=1, max_length=200)
+    venue: str = Field(min_length=1, max_length=200)
+    category: str = Field(min_length=1, max_length=50)
+    starts_at: datetime
+    price: float = Field(ge=0)
+    seats_available: int = Field(ge=0)
+
+    @field_validator("starts_at")
+    @classmethod
+    def _normalise_start(cls, value: datetime) -> datetime:
+        return to_utc_naive(value)
+
+
+class EventUpdate(BaseModel):
+    code: str | None = Field(default=None, min_length=1, max_length=50)
+    name: str | None = Field(default=None, min_length=1, max_length=200)
+    venue: str | None = Field(default=None, min_length=1, max_length=200)
+    category: str | None = Field(default=None, min_length=1, max_length=50)
+    starts_at: datetime | None = None
+    price: float | None = Field(default=None, ge=0)
+    seats_available: int | None = Field(default=None, ge=0)
+
+    @field_validator("starts_at")
+    @classmethod
+    def _normalise_start(cls, value: datetime | None) -> datetime | None:
+        return None if value is None else to_utc_naive(value)
