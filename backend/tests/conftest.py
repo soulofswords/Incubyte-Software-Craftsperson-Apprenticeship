@@ -44,6 +44,6 @@ def admin_headers(app, client, email="admin@example.com"):
     session_factory = app.state.session_factory
     with session_factory() as session:
         user = session.query(User).filter_by(email=email).one()
-        user.role = UserRole.ADMIN
+        user.role = UserRole.ADMIN.value
         session.commit()
     return {"Authorization": f"Bearer {login_user(client, email=email)}"}
