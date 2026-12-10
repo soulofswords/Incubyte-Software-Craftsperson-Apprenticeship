@@ -10,7 +10,7 @@ from fastapi.responses import JSONResponse
 
 from app.database import create_session_factory
 from app.errors import DomainError
-from app.routers import auth, events
+from app.routers import auth, bookings, events
 
 
 def create_app(database_url: str | None = None, jwt_secret: str | None = None) -> FastAPI:
@@ -26,4 +26,5 @@ def create_app(database_url: str | None = None, jwt_secret: str | None = None) -
 
     app.include_router(auth.router)
     app.include_router(events.router)
+    app.include_router(bookings.router)
     return app

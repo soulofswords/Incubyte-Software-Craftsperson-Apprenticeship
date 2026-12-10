@@ -85,3 +85,10 @@ def delete_event(session: Session, event_id: int) -> None:
     event = get_event(session, event_id)
     session.delete(event)
     session.commit()
+
+
+def add_seats(session: Session, event_id: int, seats: int) -> Event:
+    event = get_event(session, event_id)
+    event.seats_available += seats
+    session.commit()
+    return event

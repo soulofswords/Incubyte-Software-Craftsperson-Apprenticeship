@@ -2,7 +2,7 @@
 
 from datetime import UTC, datetime
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, StrictInt, field_validator
 
 
 class RegisterRequest(BaseModel):
@@ -78,3 +78,22 @@ class EventUpdate(BaseModel):
     @classmethod
     def _normalise_start(cls, value: datetime | None) -> datetime | None:
         return None if value is None else to_utc_naive(value)
+
+
+class BookingCreate(BaseModel):
+    tickets: StrictInt = Field(ge=1)
+
+
+class SeatsAdd(BaseModel):
+    seats: int = Field(ge=1)
+
+
+class BookingOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    event_id: int
+    tickets: int
+    total_price: float
+    booked_at: datetime
+    status: str

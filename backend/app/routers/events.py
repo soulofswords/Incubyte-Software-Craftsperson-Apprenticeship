@@ -9,7 +9,7 @@ from app import event_service
 from app.dependencies import get_current_user, get_db, require_admin
 from app.event_service import EventFilters
 from app.models import User
-from app.schemas import EventCreate, EventOut, EventUpdate
+from app.schemas import EventCreate, EventOut, EventUpdate, SeatsAdd
 
 router = APIRouter(prefix="/api/events", tags=["events"])
 
@@ -61,3 +61,13 @@ def update_event(
 def delete_event(event_id: int, session: Session = Depends(get_db), _: User = Depends(require_admin)):
     event_service.delete_event(session, event_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post("/{event_id}/add-seats", response_model=EventOut)
+def add_seats(
+    event_id: int,
+    payload: SeatsAdd,
+    session: Session = Depends(get_db),
+    _: User = Depends(require_admin),
+):
+    return event_service.add_seats(session, event_id, payload.seats)
