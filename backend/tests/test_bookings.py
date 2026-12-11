@@ -1,6 +1,10 @@
 """Booking flows: booking tickets, adding seats, viewing and cancelling bookings."""
 
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
+from threading import Barrier, local
+
+from sqlalchemy import event
 
 from app.models import Event
 from tests.conftest import admin_headers, user_headers
@@ -158,6 +162,22 @@ def test_my_bookings_lists_only_current_users_bookings(app, client):
     assert sorted(booking["tickets"] for booking in response.json()) == [1, 2]
 
 
+def test_booking_history_includes_current_event_start_and_original_total(app, client):
+    admin = admin_headers(app, client)
+    user = user_headers(client)
+    event_id = create_open_event(client, admin, price=25)
+    assert book(client, user, event_id, tickets=2).status_code == 201
+    past_start = datetime.now(UTC).replace(tzinfo=None) - timedelta(minutes=5)
+    move_event_start(app, event_id, past_start)
+    assert client.put(f"/api/events/{event_id}", headers=admin, json={"price": 35}).status_code == 200
+
+    booking, = client.get("/api/bookings/me", headers=user).json()
+
+    assert booking["event_name"] == "Rock Night"
+    assert datetime.fromisoformat(booking["event_starts_at"]) == past_start.replace(tzinfo=UTC)
+    assert booking["total_price"] == 50
+
+
 # --- cancelling -----------------------------------------------------------
 
 
@@ -194,6 +214,32 @@ def test_cancelling_twice_is_rejected(app, client):
     response = client.post(f"/api/bookings/{booking_id}/cancel", headers=user)
 
     assert response.status_code == 409
+
+
+def test_simultaneous_cancellations_restore_seats_once(app, client):
+    admin = admin_headers(app, client)
+    event_id = create_open_event(client, admin, seats=10)
+    user = user_headers(client)
+    booking_id = book(client, user, event_id, tickets=4).json()["id"]
+    path = f"/api/bookings/{booking_id}/cancel"
+    first_writes = Barrier(2, timeout=5)
+    worker = local()
+
+    def synchronize_first_write(conn, cursor, statement, parameters, context, executemany):
+        if statement.startswith("UPDATE ") and not getattr(worker, "started", False):
+            worker.started = True
+            first_writes.wait()
+
+    engine = app.state.session_factory.kw["bind"]
+    event.listen(engine, "before_cursor_execute", synchronize_first_write)
+    try:
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            responses = list(pool.map(lambda _: client.post(path, headers=user), range(2)))
+    finally:
+        event.remove(engine, "before_cursor_execute", synchronize_first_write)
+
+    assert sorted(response.status_code for response in responses) == [200, 409]
+    assert seats_left(client, admin, event_id) == 10
 
 
 def test_cannot_cancel_after_event_has_started(app, client):

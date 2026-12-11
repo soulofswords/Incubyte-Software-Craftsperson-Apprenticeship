@@ -88,6 +88,18 @@ def test_list_returns_only_upcoming_events_in_start_order(app, client):
     assert [event["code"] for event in response.json()] == ["EARLY", "LATE"]
 
 
+def test_management_list_includes_past_events_and_requires_admin(app, client):
+    admin = admin_headers(app, client)
+    create_event(client, admin, code="PAST", starts_at=iso_in(days=-2))
+    create_event(client, admin, code="FUTURE")
+
+    response = client.get("/api/events/manage", headers=admin)
+
+    assert response.status_code == 200
+    assert [event["code"] for event in response.json()] == ["PAST", "FUTURE"]
+    assert client.get("/api/events/manage", headers=user_headers(client)).status_code == 403
+
+
 # --- searching ------------------------------------------------------------
 
 
@@ -178,6 +190,18 @@ def test_admin_can_update_event_details(app, client):
     assert response.json()["name"] == "Rock Night Deluxe"
     assert response.json()["price"] == 60
     assert response.json()["code"] == "EVT-001"
+
+
+def test_update_rejects_null_fields_without_changing_event(app, client):
+    headers = admin_headers(app, client)
+    event_id = create_event(client, headers).json()["id"]
+
+    response = client.put(f"/api/events/{event_id}", headers=headers, json={"name": None, "price": 60})
+
+    assert response.status_code == 422
+    event, = client.get("/api/events", headers=headers).json()
+    assert event["name"] == "Rock Night"
+    assert event["price"] == 49.5
 
 
 def test_update_rejects_code_used_by_another_event(app, client):
