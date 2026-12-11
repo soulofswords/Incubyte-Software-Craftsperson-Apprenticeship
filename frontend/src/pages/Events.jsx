@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "../api.js";
-import { ErrorText, SubmitButton, formatDate, formatPrice } from "../components.jsx";
+import { ErrorText, SubmitButton, formatDate, formatPrice, useEventClock, utcDate } from "../components.jsx";
 
 const EMPTY_FILTERS = { name: "", venue: "", category: "", date_from: "", date_to: "", min_price: "", max_price: "" };
 
@@ -20,6 +20,7 @@ export default function Events() {
   const [error, setError] = useState("");
   const [booking, setBooking] = useState(null);
   const [message, setMessage] = useState("");
+  const now = useEventClock(events, "starts_at");
 
   async function load(activeFilters) {
     setError("");
@@ -54,10 +55,12 @@ export default function Events() {
 
       <form onSubmit={handleSearch} className="grid grid-cols-2 gap-3 rounded-xl bg-white p-4 shadow md:grid-cols-4">
         {FILTER_FIELDS.map(([key, label, type = "text"]) => (
-          <label key={key} className="text-xs font-medium text-slate-600">
+          <label key={key} className="min-w-0 text-xs font-medium text-slate-600">
             {label}
             <input
               type={type}
+              step={type === "number" ? "0.01" : undefined}
+              min={type === "number" ? "0" : undefined}
               aria-label={label}
               className={inputClass}
               value={filters[key]}
@@ -80,6 +83,7 @@ export default function Events() {
       <ul className="grid gap-4 md:grid-cols-2">
         {events.map((event) => {
           const soldOut = event.seats_available === 0;
+          const started = utcDate(event.starts_at).getTime() <= now;
           return (
             <li key={event.id} className="flex flex-col justify-between rounded-xl bg-white p-5 shadow">
               <div className="space-y-1">
@@ -98,10 +102,10 @@ export default function Events() {
                   setMessage("");
                   setBooking({ event, tickets: 1, error: "" });
                 }}
-                disabled={soldOut}
+                disabled={soldOut || started}
                 className="mt-4 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:bg-slate-300"
               >
-                {soldOut ? "Sold out" : "Book tickets"}
+                {started ? "Event started" : soldOut ? "Sold out" : "Book tickets"}
               </button>
             </li>
           );
@@ -111,6 +115,7 @@ export default function Events() {
       {booking && (
         <BookingModal
           booking={booking}
+          now={now}
           onChange={setBooking}
           onClose={() => setBooking(null)}
           onBooked={(text) => {
@@ -124,14 +129,16 @@ export default function Events() {
   );
 }
 
-function BookingModal({ booking, onChange, onClose, onBooked }) {
+function BookingModal({ booking, now, onChange, onClose, onBooked }) {
   const { event, tickets, error } = booking;
   const [busy, setBusy] = useState(false);
   const count = Number(tickets);
   const valid = Number.isInteger(count) && count >= 1 && count <= event.seats_available;
+  const started = utcDate(event.starts_at).getTime() <= now;
 
   async function confirm(e) {
     e.preventDefault();
+    if (!valid || started || busy) return;
     setBusy(true);
     try {
       await api(`/events/${event.id}/book`, { method: "POST", body: { tickets: count } });
@@ -159,10 +166,10 @@ function BookingModal({ booking, onChange, onClose, onBooked }) {
           />
         </label>
         <p className="text-sm text-slate-600">Total: {formatPrice(event.price * (valid ? count : 0))}</p>
-        <ErrorText message={error} />
+        <ErrorText message={started ? "This event has already started." : error} />
         <div className="flex gap-3">
-          <SubmitButton busy={busy} disabled={!valid}>Confirm</SubmitButton>
-          <button type="button" onClick={onClose} className="w-full rounded-lg border border-slate-300 px-4 py-2 text-slate-700">
+          <SubmitButton busy={busy} disabled={!valid || started}>Confirm</SubmitButton>
+          <button type="button" disabled={busy} onClick={onClose} className="w-full rounded-lg border border-slate-300 px-4 py-2 text-slate-700">
             Cancel
           </button>
         </div>

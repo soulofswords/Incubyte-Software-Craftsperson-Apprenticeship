@@ -23,6 +23,11 @@ def list_upcoming_events(session: Session = Depends(get_db), _: User = Depends(g
     return event_service.list_upcoming(session, _now())
 
 
+@router.get("/manage", response_model=list[EventOut])
+def list_managed_events(session: Session = Depends(get_db), _: User = Depends(require_admin)):
+    return event_service.list_all(session)
+
+
 @router.get("/search", response_model=list[EventOut])
 def search_events(
     name: str | None = None,

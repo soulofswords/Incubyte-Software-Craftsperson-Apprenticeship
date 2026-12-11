@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 
+from sqlalchemy import update
 from sqlalchemy.orm import Session
 
 from app.errors import ConflictError, NotFoundError
@@ -26,6 +27,10 @@ def _upcoming_query(session: Session, now: datetime):
 
 def list_upcoming(session: Session, now: datetime) -> list[Event]:
     return _upcoming_query(session, now).order_by(Event.starts_at).all()
+
+
+def list_all(session: Session) -> list[Event]:
+    return session.query(Event).order_by(Event.starts_at).all()
 
 
 def search(session: Session, now: datetime, filters: EventFilters) -> list[Event]:
@@ -88,7 +93,11 @@ def delete_event(session: Session, event_id: int) -> None:
 
 
 def add_seats(session: Session, event_id: int, seats: int) -> Event:
+    result = session.execute(
+        update(Event).where(Event.id == event_id).values(seats_available=Event.seats_available + seats)
+    )
+    if result.rowcount == 0:
+        raise NotFoundError("Event not found")
     event = get_event(session, event_id)
-    event.seats_available += seats
     session.commit()
     return event

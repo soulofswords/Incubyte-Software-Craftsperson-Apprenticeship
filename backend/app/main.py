@@ -4,6 +4,7 @@ Run with: uvicorn app.main:create_app --factory
 """
 
 import os
+from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
@@ -16,9 +17,11 @@ from app.routers import auth, bookings, events
 
 def create_app(database_url: str | None = None, jwt_secret: str | None = None) -> FastAPI:
     app = FastAPI(title="Event Ticket Booking API")
-    app.state.session_factory = create_session_factory(
-        database_url or os.getenv("DATABASE_URL", "sqlite:///data/tickets.db")
-    )
+    database_url = database_url or os.getenv("DATABASE_URL")
+    if not database_url:
+        Path("data").mkdir(exist_ok=True)
+        database_url = "sqlite:///data/tickets.db"
+    app.state.session_factory = create_session_factory(database_url)
     app.state.jwt_secret = jwt_secret or os.getenv("JWT_SECRET", "dev-only-change-me")
 
     admin_email, admin_password = os.getenv("ADMIN_EMAIL"), os.getenv("ADMIN_PASSWORD")

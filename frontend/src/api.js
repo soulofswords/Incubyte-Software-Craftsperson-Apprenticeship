@@ -25,7 +25,10 @@ export async function api(path, { method = "GET", body } = {}) {
 
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
-    const message = typeof data.detail === "string" ? data.detail : "Something went wrong";
+    const validationErrors = Array.isArray(data.detail)
+      ? data.detail.map(({ loc, msg }) => `${loc.at(-1)}: ${msg}`).join(". ")
+      : "";
+    const message = typeof data.detail === "string" ? data.detail : validationErrors || "Something went wrong";
     throw new ApiError(message, response.status);
   }
   return data;

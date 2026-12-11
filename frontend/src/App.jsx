@@ -19,13 +19,13 @@ function NavBar() {
   const link = "text-sm font-medium text-slate-600 hover:text-slate-900";
   return (
     <header className="bg-white shadow-sm">
-      <nav className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3">
-        <div className="flex gap-6">
+      <nav className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-3">
+        <div className="flex flex-wrap items-center gap-4 sm:gap-6">
           <Link to="/" className="font-semibold text-indigo-600">Event Tickets</Link>
           <Link to="/bookings" className={link}>My bookings</Link>
           {isAdmin && <Link to="/admin" className={link}>Admin</Link>}
         </div>
-        <div className="flex items-center gap-4">
+        <div className="flex min-w-0 items-center gap-4">
           <span className="text-sm text-slate-500">{user.name}</span>
           <button onClick={logout} className="text-sm font-medium text-slate-600 hover:text-slate-900">
             Log out

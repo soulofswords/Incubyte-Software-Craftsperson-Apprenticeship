@@ -2,7 +2,7 @@
 
 from datetime import UTC, datetime
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, StrictInt, field_validator
+from pydantic import AliasPath, BaseModel, ConfigDict, EmailStr, Field, StrictInt, field_validator
 
 
 class RegisterRequest(BaseModel):
@@ -74,6 +74,13 @@ class EventUpdate(BaseModel):
     price: float | None = Field(default=None, ge=0)
     seats_available: int | None = Field(default=None, ge=0)
 
+    @field_validator("*", mode="before")
+    @classmethod
+    def _reject_explicit_null(cls, value):
+        if value is None:
+            raise ValueError("This field cannot be null")
+        return value
+
     @field_validator("starts_at")
     @classmethod
     def _normalise_start(cls, value: datetime | None) -> datetime | None:
@@ -97,3 +104,13 @@ class BookingOut(BaseModel):
     total_price: float
     booked_at: datetime
     status: str
+
+
+class BookingHistoryOut(BookingOut):
+    event_name: str = Field(validation_alias=AliasPath("event", "name"))
+    event_starts_at: datetime = Field(validation_alias=AliasPath("event", "starts_at"))
+
+    @field_validator("event_starts_at")
+    @classmethod
+    def _attach_utc(cls, value: datetime) -> datetime:
+        return value.replace(tzinfo=UTC)

@@ -1,3 +1,5 @@
+import { useEffect, useState } from "react";
+
 export function Field({ label, type = "text", value, onChange, ...rest }) {
   return (
     <label className="block text-sm">
@@ -31,7 +33,30 @@ export function SubmitButton({ busy, children, disabled, className = "" }) {
 }
 
 export function formatDate(value) {
-  return new Date(value + "Z").toLocaleString();
+  return utcDate(value).toLocaleString();
+}
+
+export function utcDate(value) {
+  return new Date(/(?:Z|[+-]\d{2}:\d{2})$/i.test(value) ? value : `${value}Z`);
+}
+
+export function useEventClock(items, startField) {
+  const [now, setNow] = useState(Date.now);
+
+  useEffect(() => {
+    let nextStart = Infinity;
+    for (const item of items) {
+      const start = utcDate(item[startField]).getTime();
+      if (start > now) nextStart = Math.min(nextStart, start);
+    }
+    if (!Number.isFinite(nextStart)) return;
+
+    const delay = Math.min(Math.max(0, nextStart - Date.now()), 2_147_483_647);
+    const timeout = setTimeout(() => setNow(Date.now()), delay);
+    return () => clearTimeout(timeout);
+  }, [items, now, startField]);
+
+  return now;
 }
 
 export function formatPrice(value) {

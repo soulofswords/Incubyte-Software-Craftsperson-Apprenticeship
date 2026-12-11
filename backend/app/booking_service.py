@@ -2,8 +2,8 @@
 
 from datetime import datetime
 
-from sqlalchemy import update
-from sqlalchemy.orm import Session
+from sqlalchemy import select, update
+from sqlalchemy.orm import Session, joinedload
 
 from app.errors import ConflictError, ForbiddenError, NotFoundError
 from app.event_service import get_event
@@ -40,7 +40,13 @@ def book_tickets(session: Session, user: User, event_id: int, tickets: int, now:
 
 
 def list_user_bookings(session: Session, user: User) -> list[Booking]:
-    return session.query(Booking).filter(Booking.user_id == user.id).order_by(Booking.id).all()
+    statement = (
+        select(Booking)
+        .options(joinedload(Booking.event))
+        .where(Booking.user_id == user.id)
+        .order_by(Booking.id)
+    )
+    return list(session.scalars(statement))
 
 
 def cancel_booking(session: Session, user: User, booking_id: int, now: datetime) -> Booking:
@@ -54,7 +60,26 @@ def cancel_booking(session: Session, user: User, booking_id: int, now: datetime)
     if booking.event.starts_at <= now:
         raise ConflictError("Event has already started")
 
-    booking.status = BookingStatus.CANCELLED.value
-    booking.event.seats_available += booking.tickets
+    result = session.execute(
+        update(Booking)
+        .where(Booking.id == booking_id, Booking.status == BookingStatus.CONFIRMED.value)
+        .values(status=BookingStatus.CANCELLED.value)
+        .execution_options(synchronize_session=False)
+    )
+    if result.rowcount == 0:
+        raise ConflictError("Booking is already cancelled")
+
+    # Restore seats in the same transaction without overwriting other inventory changes.
+    seats = session.execute(
+        update(Event)
+        .where(Event.id == booking.event_id, Event.starts_at > now)
+        .values(seats_available=Event.seats_available + booking.tickets)
+        .execution_options(synchronize_session=False)
+    )
+    if seats.rowcount == 0:
+        session.rollback()
+        raise ConflictError("Event has already started")
+
     session.commit()
+    session.refresh(booking)
     return booking

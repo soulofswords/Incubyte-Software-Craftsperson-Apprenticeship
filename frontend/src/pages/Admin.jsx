@@ -1,20 +1,20 @@
 import { useEffect, useState } from "react";
 import { api } from "../api.js";
-import { ErrorText, SubmitButton, formatDate, formatPrice } from "../components.jsx";
+import { ErrorText, SubmitButton, formatDate, formatPrice, utcDate } from "../components.jsx";
 
 const BLANK_EVENT = { code: "", name: "", venue: "", category: "", starts_at: "", price: "", seats_available: "" };
 
 export default function Admin() {
   const [events, setEvents] = useState([]);
   const [form, setForm] = useState(BLANK_EVENT);
-  const [editingId, setEditingId] = useState(null);
+  const [editing, setEditing] = useState(null);
   const [seatsFor, setSeatsFor] = useState({});
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
   async function load() {
     try {
-      setEvents(await api("/events"));
+      setEvents(await api("/events/manage"));
     } catch (err) {
       setError(err.message);
     }
@@ -25,12 +25,13 @@ export default function Admin() {
   }, []);
 
   function payload() {
-    return {
-      ...form,
-      starts_at: new Date(form.starts_at).toISOString(),
-      price: Number(form.price),
-      seats_available: Number(form.seats_available),
-    };
+    const changes = Object.fromEntries(
+      Object.entries(form).filter(([key, value]) => !editing || value !== editing.form[key]),
+    );
+    if ("starts_at" in changes) changes.starts_at = new Date(changes.starts_at).toISOString();
+    if ("price" in changes) changes.price = Number(changes.price);
+    if ("seats_available" in changes) changes.seats_available = Number(changes.seats_available);
+    return changes;
   }
 
   async function handleSubmit(event) {
@@ -38,13 +39,13 @@ export default function Admin() {
     setError("");
     setBusy(true);
     try {
-      if (editingId) {
-        await api(`/events/${editingId}`, { method: "PUT", body: payload() });
+      if (editing) {
+        await api(`/events/${editing.id}`, { method: "PUT", body: payload() });
       } else {
         await api("/events", { method: "POST", body: payload() });
       }
       setForm(BLANK_EVENT);
-      setEditingId(null);
+      setEditing(null);
       load();
     } catch (err) {
       setError(err.message);
@@ -54,16 +55,19 @@ export default function Admin() {
   }
 
   function startEdit(ev) {
-    setEditingId(ev.id);
-    setForm({
+    const startsAt = utcDate(ev.starts_at);
+    const localStart = new Date(startsAt.getTime() - startsAt.getTimezoneOffset() * 60_000);
+    const initialForm = {
       code: ev.code,
       name: ev.name,
       venue: ev.venue,
       category: ev.category,
-      starts_at: ev.starts_at.slice(0, 16),
+      starts_at: localStart.toISOString().slice(0, 16),
       price: String(ev.price),
       seats_available: String(ev.seats_available),
-    });
+    };
+    setEditing({ id: ev.id, form: initialForm });
+    setForm(initialForm);
   }
 
   async function remove(id) {
@@ -99,7 +103,7 @@ export default function Admin() {
 
       <form onSubmit={handleSubmit} className="grid grid-cols-2 gap-3 rounded-xl bg-white p-5 shadow md:grid-cols-4">
         {fields.map(([key, label, type = "text"]) => (
-          <label key={key} className="text-xs font-medium text-slate-600">
+          <label key={key} className="min-w-0 text-xs font-medium text-slate-600">
             {label}
             <input
               type={type}
@@ -114,10 +118,10 @@ export default function Admin() {
         ))}
         <div className="col-span-2 flex items-end gap-2 md:col-span-4">
           <SubmitButton busy={busy} className="!w-auto px-6">
-            {editingId ? "Save event" : "Create event"}
+            {editing ? "Save event" : "Create event"}
           </SubmitButton>
-          {editingId && (
-            <button type="button" onClick={() => { setEditingId(null); setForm(BLANK_EVENT); }} className="rounded-lg px-3 py-2 text-sm text-slate-600 hover:bg-slate-100">
+          {editing && (
+            <button type="button" onClick={() => { setEditing(null); setForm(BLANK_EVENT); }} className="rounded-lg px-3 py-2 text-sm text-slate-600 hover:bg-slate-100">
               Cancel edit
             </button>
           )}
