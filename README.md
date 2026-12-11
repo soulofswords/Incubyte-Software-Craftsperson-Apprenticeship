@@ -65,6 +65,6 @@ See the [test report](docs/test-report.md) for backend coverage, clean install a
 ## My AI Usage
 
 - **DeepAI Code** helped plan and scaffold the original FastAPI and React app and draft the initial tests. The original notes record an enum-storage correction, a missing test import, and a stale API process on port `8000`.
-- **OpenAI Codex** checked the existing implementation against the assessment, ran the baseline suite, wrote failing regression tests, repaired the affected flows, and tested the browser against a separate SQLite database. It also captured the screenshots and updated the setup steps and test report.
+- **OpenAI Codex** checked the existing implementation against the assessment, ran the baseline suite, wrote failing regression tests, repaired the affected flows, and tested the browser against a separate SQLite database. It also consolidated duplicate React forms and captured the screenshots.
 - **Workflow reflection**. AI accelerated the initial implementation and subsequent debugging. The original suite passed, but it missed clean-start behavior and a concurrent cancellation case. Running the app in a clean environment, reproducing those failures before fixing them, and exercising the React flows in Chrome established which behavior actually worked.
-- **Chat history**. The original session exports are required under [`prompts/`](prompts/README.md), which currently contains export instructions.
+- **Chat history**. [`prompts/`](prompts/README.md) contains screenshots of earlier Codex requests. The assessment also calls for the original, complete session exports.

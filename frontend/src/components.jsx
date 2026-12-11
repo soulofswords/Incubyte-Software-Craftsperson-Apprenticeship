@@ -1,15 +1,12 @@
 import { useEffect, useState } from "react";
 
-export function Field({ label, type = "text", value, onChange, ...rest }) {
+export function Field({ label, ...input }) {
   return (
     <label className="block text-sm">
       <span className="mb-1 block font-medium text-slate-700">{label}</span>
       <input
-        type={type}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
         className="w-full rounded-lg border border-slate-300 px-3 py-2 focus:border-indigo-500 focus:outline-none"
-        {...rest}
+        {...input}
       />
     </label>
   );

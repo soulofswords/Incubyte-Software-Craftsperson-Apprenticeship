@@ -40,3 +40,7 @@ Playwright drove Chrome against the Vite production preview and a separate FastA
 - Verified the mobile catalogue had no horizontal overflow. Advanced the browser clock past an event's start and checked that its booking button disabled and the cancellation button disappeared. The run recorded no uncaught page errors or 5xx responses.
 
 The [screenshots](screenshots/) show the same app with demonstration data.
+
+## Frontend refactor verification
+
+The production build and all browser scenarios above passed again against a fresh SQLite database after the form cleanup. An additional Chrome run verified switching between registration and login, retrying after a wrong password, rejecting zero added seats, and adding seats with Enter.

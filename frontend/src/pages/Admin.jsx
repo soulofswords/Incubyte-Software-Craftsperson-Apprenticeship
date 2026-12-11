@@ -8,7 +8,6 @@ export default function Admin() {
   const [events, setEvents] = useState([]);
   const [form, setForm] = useState(BLANK_EVENT);
   const [editing, setEditing] = useState(null);
-  const [seatsFor, setSeatsFor] = useState({});
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -34,24 +33,27 @@ export default function Admin() {
     return changes;
   }
 
-  async function handleSubmit(event) {
+  async function saveEvent(event) {
     event.preventDefault();
     setError("");
     setBusy(true);
     try {
-      if (editing) {
-        await api(`/events/${editing.id}`, { method: "PUT", body: payload() });
-      } else {
-        await api("/events", { method: "POST", body: payload() });
-      }
-      setForm(BLANK_EVENT);
-      setEditing(null);
-      load();
+      await api(editing ? `/events/${editing.id}` : "/events", {
+        method: editing ? "PUT" : "POST",
+        body: payload(),
+      });
+      resetForm();
+      await load();
     } catch (err) {
       setError(err.message);
     } finally {
       setBusy(false);
     }
+  }
+
+  function resetForm() {
+    setForm(BLANK_EVENT);
+    setEditing(null);
   }
 
   function startEdit(ev) {
@@ -81,12 +83,15 @@ export default function Admin() {
     }
   }
 
-  async function addSeats(id) {
+  async function addSeats(event, id) {
+    event.preventDefault();
+    const seatForm = event.currentTarget;
+    const seats = Number(new FormData(seatForm).get("seats"));
     setError("");
     try {
-      await api(`/events/${id}/add-seats`, { method: "POST", body: { seats: Number(seatsFor[id]) } });
-      setSeatsFor({ ...seatsFor, [id]: "" });
-      load();
+      await api(`/events/${id}/add-seats`, { method: "POST", body: { seats } });
+      seatForm.reset();
+      await load();
     } catch (err) {
       setError(err.message);
     }
@@ -101,7 +106,7 @@ export default function Admin() {
     <section className="space-y-8">
       <h1 className="text-2xl font-semibold">Admin · Events</h1>
 
-      <form onSubmit={handleSubmit} className="grid grid-cols-2 gap-3 rounded-xl bg-white p-5 shadow md:grid-cols-4">
+      <form onSubmit={saveEvent} className="grid grid-cols-2 gap-3 rounded-xl bg-white p-5 shadow md:grid-cols-4">
         {fields.map(([key, label, type = "text"]) => (
           <label key={key} className="min-w-0 text-xs font-medium text-slate-600">
             {label}
@@ -121,7 +126,7 @@ export default function Admin() {
             {editing ? "Save event" : "Create event"}
           </SubmitButton>
           {editing && (
-            <button type="button" onClick={() => { setEditing(null); setForm(BLANK_EVENT); }} className="rounded-lg px-3 py-2 text-sm text-slate-600 hover:bg-slate-100">
+            <button type="button" onClick={resetForm} className="rounded-lg px-3 py-2 text-sm text-slate-600 hover:bg-slate-100">
               Cancel edit
             </button>
           )}
@@ -139,20 +144,20 @@ export default function Admin() {
                 {ev.venue} · {formatDate(ev.starts_at)} · {formatPrice(ev.price)} · {ev.seats_available} seats
               </p>
             </div>
-            <div className="flex flex-wrap items-center gap-2 text-sm">
+            <form onSubmit={(event) => addSeats(event, ev.id)} className="flex flex-wrap items-center gap-2 text-sm">
               <input
+                name="seats"
                 type="number"
                 min="1"
+                required
                 placeholder="Seats"
                 aria-label={`Seats to add for ${ev.name}`}
-                value={seatsFor[ev.id] ?? ""}
-                onChange={(e) => setSeatsFor({ ...seatsFor, [ev.id]: e.target.value })}
                 className="w-20 rounded-lg border border-slate-300 px-2 py-1"
               />
-              <button onClick={() => addSeats(ev.id)} className="rounded-lg border border-slate-300 px-3 py-1 hover:bg-slate-50">Add seats</button>
-              <button onClick={() => startEdit(ev)} className="rounded-lg border border-slate-300 px-3 py-1 hover:bg-slate-50">Edit</button>
-              <button onClick={() => remove(ev.id)} className="rounded-lg border border-red-300 px-3 py-1 text-red-700 hover:bg-red-50">Delete</button>
-            </div>
+              <button type="submit" className="rounded-lg border border-slate-300 px-3 py-1 hover:bg-slate-50">Add seats</button>
+              <button type="button" onClick={() => startEdit(ev)} className="rounded-lg border border-slate-300 px-3 py-1 hover:bg-slate-50">Edit</button>
+              <button type="button" onClick={() => remove(ev.id)} className="rounded-lg border border-red-300 px-3 py-1 text-red-700 hover:bg-red-50">Delete</button>
+            </form>
           </li>
         ))}
       </ul>

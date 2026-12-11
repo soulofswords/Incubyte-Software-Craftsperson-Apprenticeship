@@ -2,8 +2,6 @@ import { useEffect, useState } from "react";
 import { api } from "../api.js";
 import { ErrorText, SubmitButton, formatDate, formatPrice, useEventClock, utcDate } from "../components.jsx";
 
-const EMPTY_FILTERS = { name: "", venue: "", category: "", date_from: "", date_to: "", min_price: "", max_price: "" };
-
 const FILTER_FIELDS = [
   ["name", "Name"],
   ["venue", "Venue"],
@@ -15,36 +13,32 @@ const FILTER_FIELDS = [
 ];
 
 export default function Events() {
-  const [filters, setFilters] = useState(EMPTY_FILTERS);
+  const [search, setSearch] = useState("");
   const [events, setEvents] = useState([]);
   const [error, setError] = useState("");
-  const [booking, setBooking] = useState(null);
+  const [selectedEvent, setSelectedEvent] = useState(null);
   const [message, setMessage] = useState("");
   const now = useEventClock(events, "starts_at");
 
-  async function load(activeFilters) {
+  async function load(query = "") {
     setError("");
-    const params = new URLSearchParams(Object.entries(activeFilters).filter(([, value]) => value !== ""));
-    const path = params.toString() ? `/events/search?${params}` : "/events";
     try {
-      setEvents(await api(path));
+      setEvents(await api(query ? `/events/search?${query}` : "/events"));
     } catch (err) {
       setError(err.message);
     }
   }
 
   useEffect(() => {
-    load(EMPTY_FILTERS);
+    load();
   }, []);
 
   function handleSearch(event) {
     event.preventDefault();
-    load(filters);
-  }
-
-  function handleReset() {
-    setFilters(EMPTY_FILTERS);
-    load(EMPTY_FILTERS);
+    const values = [...new FormData(event.currentTarget)].filter(([, value]) => value !== "");
+    const query = new URLSearchParams(values).toString();
+    setSearch(query);
+    load(query);
   }
 
   const inputClass = "w-full rounded-lg border border-slate-300 px-3 py-2 text-sm";
@@ -53,24 +47,23 @@ export default function Events() {
     <section className="space-y-6">
       <h1 className="text-2xl font-semibold">Upcoming events</h1>
 
-      <form onSubmit={handleSearch} className="grid grid-cols-2 gap-3 rounded-xl bg-white p-4 shadow md:grid-cols-4">
+      <form onSubmit={handleSearch} onReset={() => { setSearch(""); load(); }} className="grid grid-cols-2 gap-3 rounded-xl bg-white p-4 shadow md:grid-cols-4">
         {FILTER_FIELDS.map(([key, label, type = "text"]) => (
           <label key={key} className="min-w-0 text-xs font-medium text-slate-600">
             {label}
             <input
               type={type}
+              name={key}
               step={type === "number" ? "0.01" : undefined}
               min={type === "number" ? "0" : undefined}
               aria-label={label}
               className={inputClass}
-              value={filters[key]}
-              onChange={(e) => setFilters({ ...filters, [key]: e.target.value })}
             />
           </label>
         ))}
         <div className="flex items-end gap-2">
           <SubmitButton>Search</SubmitButton>
-          <button type="button" onClick={handleReset} className="rounded-lg px-3 py-2 text-sm text-slate-600 hover:bg-slate-100">
+          <button type="reset" className="rounded-lg px-3 py-2 text-sm text-slate-600 hover:bg-slate-100">
             Reset
           </button>
         </div>
@@ -100,7 +93,7 @@ export default function Events() {
               <button
                 onClick={() => {
                   setMessage("");
-                  setBooking({ event, tickets: 1, error: "" });
+                  setSelectedEvent(event);
                 }}
                 disabled={soldOut || started}
                 className="mt-4 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:bg-slate-300"
@@ -112,16 +105,15 @@ export default function Events() {
         })}
       </ul>
 
-      {booking && (
+      {selectedEvent && (
         <BookingModal
-          booking={booking}
+          event={selectedEvent}
           now={now}
-          onChange={setBooking}
-          onClose={() => setBooking(null)}
+          onClose={() => setSelectedEvent(null)}
           onBooked={(text) => {
-            setBooking(null);
+            setSelectedEvent(null);
             setMessage(text);
-            load(filters);
+            load(search);
           }}
         />
       )}
@@ -129,8 +121,9 @@ export default function Events() {
   );
 }
 
-function BookingModal({ booking, now, onChange, onClose, onBooked }) {
-  const { event, tickets, error } = booking;
+function BookingModal({ event, now, onClose, onBooked }) {
+  const [tickets, setTickets] = useState(1);
+  const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const count = Number(tickets);
   const valid = Number.isInteger(count) && count >= 1 && count <= event.seats_available;
@@ -144,7 +137,7 @@ function BookingModal({ booking, now, onChange, onClose, onBooked }) {
       await api(`/events/${event.id}/book`, { method: "POST", body: { tickets: count } });
       onBooked(`Booked ${count} ticket(s) for ${event.name}.`);
     } catch (err) {
-      onChange({ ...booking, error: err.message });
+      setError(err.message);
     } finally {
       setBusy(false);
     }
@@ -161,7 +154,7 @@ function BookingModal({ booking, now, onChange, onClose, onBooked }) {
             min="1"
             max={event.seats_available}
             value={tickets}
-            onChange={(e) => onChange({ ...booking, tickets: e.target.value, error: "" })}
+            onChange={(e) => { setTickets(e.target.value); setError(""); }}
             className="w-full rounded-lg border border-slate-300 px-3 py-2"
           />
         </label>

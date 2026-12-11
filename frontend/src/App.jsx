@@ -1,7 +1,6 @@
 import { Link, Navigate, Route, Routes } from "react-router-dom";
 import { useAuth } from "./auth.jsx";
-import Login from "./pages/Login.jsx";
-import Register from "./pages/Register.jsx";
+import Account from "./pages/Account.jsx";
 import Events from "./pages/Events.jsx";
 import Bookings from "./pages/Bookings.jsx";
 import Admin from "./pages/Admin.jsx";
@@ -42,8 +41,8 @@ export default function App() {
       <NavBar />
       <main className="mx-auto max-w-5xl px-4 py-8">
         <Routes>
-          <Route path="/login" element={<Login />} />
-          <Route path="/register" element={<Register />} />
+          <Route path="/login" element={<Account key="login" />} />
+          <Route path="/register" element={<Account key="register" registering />} />
           <Route path="/" element={<Protected><Events /></Protected>} />
           <Route path="/bookings" element={<Protected><Bookings /></Protected>} />
           <Route path="/admin" element={<Protected adminOnly><Admin /></Protected>} />
