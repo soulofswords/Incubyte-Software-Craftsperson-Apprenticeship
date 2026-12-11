@@ -5,6 +5,7 @@ Run with: uvicorn app.main:create_app --factory
 
 import os
 from pathlib import Path
+from secrets import token_urlsafe
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
@@ -22,7 +23,7 @@ def create_app(database_url: str | None = None, jwt_secret: str | None = None) -
         Path("data").mkdir(exist_ok=True)
         database_url = "sqlite:///data/tickets.db"
     app.state.session_factory = create_session_factory(database_url)
-    app.state.jwt_secret = jwt_secret or os.getenv("JWT_SECRET", "dev-only-change-me")
+    app.state.jwt_secret = jwt_secret or os.getenv("JWT_SECRET") or token_urlsafe(32)
 
     admin_email, admin_password = os.getenv("ADMIN_EMAIL"), os.getenv("ADMIN_PASSWORD")
     if admin_email and admin_password:
