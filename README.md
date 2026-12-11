@@ -1,63 +1,70 @@
 # Event Ticket Booking System
 
-FastAPI + SQLAlchemy (SQLite) backend with JWT auth, and a React 19 + Vite + Tailwind frontend.
+A React and Tailwind single-page app backed by a FastAPI REST API and a persistent SQLite database. SQLAlchemy handles persistence. The API uses JWTs for authentication and checks user roles before running admin actions.
 
-## Features
+- Customers can register, sign in, filter upcoming events, choose a ticket quantity, and manage their own bookings.
+- Confirmed bookings store the price at purchase. Cancelling before the event starts returns the tickets to inventory. Concurrent requests cannot cancel the same booking twice.
+- Admins can create, edit, and delete events and add seats. The admin list includes past events. Deleting an event also deletes its bookings, as indicated in the confirmation dialog.
 
-- Register / log in (JWT). Admin account is seeded from env vars.
-- Admins create, update and delete events. Past events are hidden.
-- Users search events (name, venue, category, date range, price range) and book tickets.
-- Bookings are protected against overselling with a conditional seat update.
-- Users see and cancel their own bookings (owner only, before the event starts, once only; seats are restored).
+## Run locally on Windows
 
-## Setup
+The verification run used Python 3.11 and Node.js 24. Use two PowerShell windows from the repository root.
 
 ### Backend
 
-```bash
+```powershell
 cd backend
-python -m venv .venv && source .venv/Scripts/activate   # Windows Git Bash
-pip install -r requirements.txt
-
-export ADMIN_EMAIL=admin@example.com
-export ADMIN_PASSWORD=adminpass123
-export JWT_SECRET=change-me
-# optional: DATABASE_URL (default sqlite:///data/tickets.db)
-
-uvicorn app.main:create_app --factory --reload
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+$env:ADMIN_EMAIL = 'admin@example.com'
+$env:ADMIN_PASSWORD = 'pick-a-local-password'
+$env:JWT_SECRET = python -c "import secrets; print(secrets.token_urlsafe(32))"
+.\.venv\Scripts\python.exe -m uvicorn app.main:create_app --factory --reload
 ```
 
-API runs on http://127.0.0.1:8000.
+The API listens on port `8000`, with interactive documentation at [FastAPI Swagger UI](http://127.0.0.1:8000/docs). The app creates `backend/data/tickets.db` on first run. To use a different database, set `DATABASE_URL` before starting the API. The two admin variables seed the account on first startup. Set a consistent `JWT_SECRET` to keep sessions valid across restarts. Without one, each API process creates a fresh key.
 
 ### Frontend
 
-```bash
+```powershell
 cd frontend
-npm install
-npm run dev        # http://localhost:5173, proxies /api to the backend
-npm run build      # production build
+npm.cmd ci
+npm.cmd run dev
 ```
 
-## Running tests
+Open [Event Tickets](http://localhost:5173). Sign in with the seeded admin account to create an upcoming event and set its price and seats. Log out and register a separate customer account to test search, booking, and cancellation. Event times display in the browser's timezone. The date filters use UTC calendar days.
 
-```bash
-cd backend
-python -m pytest -q
+Vite proxies `/api` to port `8000`. If using another API port, set `API_PROXY_TARGET` in the frontend terminal before starting Vite. Run `npm.cmd run build` to generate `frontend/dist`. A deployed frontend needs a same-origin `/api` route to the backend.
+
+## Tests
+
+From `backend` after installing requirements:
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest -q
 ```
 
-Latest run: **53 passed**.
-
-## Commit history and TDD
-
-Features were built test-first: a red commit with failing tests, then a green commit with the implementation. Every commit carries an AI co-author trailer.
+See the [test report](docs/test-report.md) for backend coverage, clean install and build results, and the Chrome scenarios. The verification branch records failing regression tests and fixes in separate commits.
 
 ## Screenshots
 
-Screenshots are not included yet. The UI was checked in a browser; the events page renders with search, event cards and booking buttons.
+### Event search and availability
+
+![Upcoming events, search filters, and a sold-out event](docs/screenshots/events.png)
+
+### Booking history
+
+![Confirmed booking with price, quantity, and cancellation control](docs/screenshots/bookings.png)
+
+### Admin event management
+
+![Admin form, event list, and seat management](docs/screenshots/admin.png)
+
+[View the 390 px mobile layout](docs/screenshots/events-mobile.png).
 
 ## My AI Usage
 
-- Tool: DeepAI Code agent, used for planning, writing tests and code, and checking the UI in a browser preview.
-- Verification: test suite and frontend build were run locally before each commit.
-- Corrections made to AI output: an enum-storage bug, a missing test import, and a stale process holding port 8000.
-- Prompt history: to be exported into `prompts/`.
+- **DeepAI Code** helped plan and scaffold the original FastAPI and React app and draft the initial tests. The original notes record an enum-storage correction, a missing test import, and a stale API process on port `8000`.
+- **OpenAI Codex** checked the existing implementation against the assessment, ran the baseline suite, wrote failing regression tests, repaired the affected flows, and tested the browser against a separate SQLite database. It also captured the screenshots and updated the setup steps and test report.
+- **Workflow reflection**. AI accelerated the initial implementation and subsequent debugging. The original suite passed, but it missed clean-start behavior and a concurrent cancellation case. Running the app in a clean environment, reproducing those failures before fixing them, and exercising the React flows in Chrome established which behavior actually worked.
+- **Chat history**. The original session exports are required under [`prompts/`](prompts/README.md), which currently contains export instructions.
